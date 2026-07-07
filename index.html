@@ -40,7 +40,7 @@
         </div>
     </header>
 
-    <!-- Configuration Overlay (Hidden automatically when pre-configured) -->
+    <!-- Configuration Overlay (Will be pre-filled or configured once) -->
     <div id="configModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-md rounded-2xl border border-slate-100 shadow-2xl p-6 transition-all duration-300 scale-95 opacity-0" id="configCard">
             <div class="text-center mb-6">
@@ -179,8 +179,8 @@
         window.addEventListener("DOMContentLoaded", () => {
             // Load credentials: 1. URL params (?u=...&t=...), 2. Hardcoded variables, 3. Local storage
             const urlParams = new URLSearchParams(window.location.search);
-            const u = urlParams.get("u") || dbUrl || localStorage.getItem("anpmart_db_url");
-            const t = urlParams.get("t") || dbToken || localStorage.getItem("anpmart_db_token");
+            const u = (urlParams.get("u") || dbUrl || localStorage.getItem("anpmart_db_url") || "").trim();
+            const t = (urlParams.get("t") || dbToken || localStorage.getItem("anpmart_db_token") || "").trim();
 
             if (u && t) {
                 dbUrl = u;
@@ -213,21 +213,43 @@
         });
 
         async function runQuery(sql) {
-            const endpoint = `${dbUrl.replace("libsql://", "https://")}/v1/execute`;
+            let cleanUrl = dbUrl.trim();
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://") && !cleanUrl.startsWith("libsql://")) {
+                cleanUrl = "https://" + cleanUrl;
+            } else {
+                cleanUrl = cleanUrl.replace("libsql://", "https://");
+            }
+            const endpoint = `${cleanUrl}/v1/execute`;
             const response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "Authorization": `Bearer ${dbToken}`
+                    "Authorization": `Bearer ${dbToken.trim()}`
                 },
                 body: JSON.stringify({
                     statements: [sql]
                 })
             });
             if (!response.ok) {
-                throw new Error("Failed query execution");
+                if (response.status === 401) {
+                    throw new Error("UNAUTHORIZED");
+                }
+                throw new Error("NETWORK_ERROR");
             }
             const data = await response.json();
+            
+            // Check for execution error inside Turso response
+            if (data.error) {
+                throw new Error(data.error.message || "QUERY_ERROR");
+            }
+            if (data[0]?.error) {
+                const errMsg = data[0].error.message || "";
+                if (errMsg.includes("no such table") || errMsg.includes("does not exist")) {
+                    throw new Error("TABLE_NOT_FOUND");
+                }
+                throw new Error(errMsg);
+            }
+
             const result = data[0]?.results;
             if (!result) return [];
             
@@ -263,12 +285,28 @@
                 renderProducts();
             } catch (e) {
                 console.error(e);
+                let title = "Connection Failed";
+                let message = "Unable to load catalog. Please check your Turso credentials and internet connection.";
+                
+                if (e.message === "UNAUTHORIZED") {
+                    title = "Invalid Token";
+                    message = "Your Turso token is invalid or expired. Please re-enter a valid Read/Write token.";
+                } else if (e.message === "TABLE_NOT_FOUND") {
+                    title = "Database Not Synced";
+                    message = "The 'products' table was not found. Please click 'Sync' inside your ANPMART mobile app first to initialize the tables on Turso.";
+                } else if (e.message === "NETWORK_ERROR") {
+                    title = "Network Error";
+                    message = "Could not connect to Turso. Make sure your Database URL is correct and you have a working internet connection.";
+                } else if (e.message && e.message !== "QUERY_ERROR") {
+                    message = `Error details: ${e.message}`;
+                }
+
                 productGrid.innerHTML = `
-                    <div class="col-span-2 text-center py-10">
-                        <i class="fa-solid fa-circle-exclamation text-rose-500 text-3xl mb-3"></i>
-                        <h4 class="font-bold text-slate-800 text-sm">Connection Failed</h4>
-                        <p class="text-slate-500 text-xs mt-1">Unable to load catalog. Check your Turso credentials.</p>
-                        <button onclick="localStorage.clear(); location.reload();" class="mt-4 bg-blue-600 text-white font-bold text-xs px-4 py-2 rounded-xl">Reset Credentials</button>
+                    <div class="col-span-2 text-center py-10 px-4 bg-white border border-slate-100 rounded-2xl shadow-sm">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500 text-3xl mb-3 animate-bounce"></i>
+                        <h4 class="font-bold text-slate-800 text-sm">${title}</h4>
+                        <p class="text-slate-500 text-xs mt-1 max-w-sm mx-auto leading-relaxed">${message}</p>
+                        <button onclick="localStorage.clear(); location.reload();" class="mt-5 bg-blue-600 hover:bg-blue-700 transition duration-150 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md">Reset Credentials</button>
                     </div>
                 `;
             }
