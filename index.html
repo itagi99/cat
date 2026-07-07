@@ -1,1 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Ordering Portal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20">
 
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-100 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-blue-200">
+                    <i class="fa-solid fa-store text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-800 text-sm leading-tight" id="storeName">ANPMART Catalog</h1>
+                    <span class="text-emerald-500 font-semibold text-[10px] flex items-center">
+                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping mr-1"></span> Online Ordering
+                    </span>
+                </div>
+            </div>
+            <button id="cartBtn" class="relative bg-slate-50 hover:bg-slate-100 border border-slate-200/60 p-2.5 rounded-xl transition duration-200 text-slate-700">
+                <i class="fa-solid fa-cart-shopping text-sm"></i>
+                <span id="cartCount" class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white font-extrabold text-[9px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white scale-90 hidden">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Configuration Overlay (Hidden automatically when pre-configured) -->
+    <div id="configModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl border border-slate-100 shadow-2xl p-6 transition-all duration-300 scale-95 opacity-0" id="configCard">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-link text-lg"></i>
+                </div>
+                <h3 class="font-bold text-slate-800 text-lg">Portal Connection</h3>
+                <p class="text-slate-500 text-xs mt-1">Please enter your Turso database credentials to activate your catalog.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-slate-600 text-xs font-bold mb-1.5">Turso Database URL</label>
+                    <input id="dbUrl" type="text" placeholder="libsql://your-db-name.turso.io" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+                <div>
+                    <label class="block text-slate-600 text-xs font-bold mb-1.5">Turso Read/Write Token</label>
+                    <input id="dbToken" type="password" placeholder="eyJhbGciOi..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+            </div>
+
+            <button id="saveConfigBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3.5 rounded-xl mt-6 shadow-lg shadow-blue-100 transition duration-200">
+                Connect and Load Catalog
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-4 py-6 flex-1 w-full">
+        <!-- Search and Category Filters -->
+        <div class="mb-6 space-y-3">
+            <div class="relative">
+                <input id="searchBar" type="text" placeholder="Search products..." class="w-full bg-white border border-slate-200/80 rounded-2xl pl-11 pr-4 py-3.5 text-xs text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            </div>
+            
+            <!-- Category Pills -->
+            <div id="categoryContainer" class="flex space-x-2 overflow-x-auto pb-1.5 scrollbar-none">
+                <!-- Dynamically loaded -->
+            </div>
+        </div>
+
+        <!-- Catalog Grid -->
+        <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <!-- Loading skeletal state -->
+            <div class="animate-pulse bg-white border border-slate-100 rounded-2xl p-3 h-48 space-y-3">
+                <div class="bg-slate-100 rounded-xl h-24"></div>
+                <div class="bg-slate-100 h-3 rounded w-3/4"></div>
+                <div class="bg-slate-100 h-3 rounded w-1/2"></div>
+            </div>
+            <div class="animate-pulse bg-white border border-slate-100 rounded-2xl p-3 h-48 space-y-3">
+                <div class="bg-slate-100 rounded-xl h-24"></div>
+                <div class="bg-slate-100 h-3 rounded w-3/4"></div>
+                <div class="bg-slate-100 h-3 rounded w-1/2"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Slide-over Cart Panel -->
+    <div id="cartModal" class="fixed inset-0 z-40 hidden">
+        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" id="cartOverlay"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl flex flex-col" id="cartContent">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-shopping-bag text-blue-600"></i>
+                    <h3 class="font-bold text-slate-800">Your Basket</h3>
+                </div>
+                <button id="closeCartBtn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <!-- Cart Items -->
+            <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <!-- Dynamically loaded -->
+            </div>
+
+            <!-- Checkout / Customer Information -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/80 space-y-4">
+                <div class="space-y-3 bg-white p-4 rounded-2xl border border-slate-200/60 shadow-sm">
+                    <h4 class="font-bold text-slate-800 text-xs flex items-center">
+                        <i class="fa-regular fa-id-card text-blue-500 mr-2"></i> Contact Information
+                    </h4>
+                    <div>
+                        <input id="custName" type="text" placeholder="Your Full Name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    </div>
+                    <div>
+                        <input id="custMobile" type="tel" placeholder="Your Mobile Number" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center px-1">
+                    <span class="text-slate-500 text-xs font-semibold">Total Amount</span>
+                    <span id="cartTotalAmt" class="font-extrabold text-slate-800 text-lg">₹0.00</span>
+                </div>
+
+                <button id="submitOrderBtn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs py-4 rounded-xl shadow-lg shadow-emerald-100 transition duration-200 flex items-center justify-center space-x-2">
+                    <span>Submit Order as Draft</span> <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script>
+        // ========================================================
+        // 🛠️ MERCHANTS: PRE-FILL YOUR DATABASE DETAILS HERE!
+        // If you host this on GitHub Pages, Vercel, or Netlify, 
+        // you can paste your database URL and Token below.
+        // Doing so connects your customer catalog automatically, 
+        // with ZERO setup required for your customers!
+        // ========================================================
+        let dbUrl = "https://apmart-monk07.aws-ap-south-1.turso.io"; 
+        let dbToken = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODM0NDM2NDcsImlkIjoiMDE5ZjNkN2UtOTgwMS03YzQzLTg1OGItZDU0MWU2YjhmMGQ3Iiwia2lkIjoiU0RnTWJ0R0dvNUl3aFdvYU5BQWZkVHR1YnVMdngtb1NQaFVQUU1taUdXWSIsInJpZCI6IjE3MjhmNmY3LWM4NzEtNGNlZS04ZjJmLTZiOWE2N2I0NmIwMCJ9.Vv8ILjyDNV8s_pZuVWZwD4cdc_YfFmWTYcAzSwCU0k-OrFHp8cooDElUUFFN3c7Ch9iEksGQkxA-NO_jnHDoDg";
+
+        let products = [];
+        let cart = [];
+        let selectedCategory = "All";
+
+        // DOM elements
+        const configModal = document.getElementById("configModal");
+        const configCard = document.getElementById("configCard");
+        const saveConfigBtn = document.getElementById("saveConfigBtn");
+        const productGrid = document.getElementById("productGrid");
+        const categoryContainer = document.getElementById("categoryContainer");
+        const searchBar = document.getElementById("searchBar");
+        const cartBtn = document.getElementById("cartBtn");
+        const cartCount = document.getElementById("cartCount");
+        const cartModal = document.getElementById("cartModal");
+        const closeCartBtn = document.getElementById("closeCartBtn");
+        const cartItemsContainer = document.getElementById("cartItemsContainer");
+        const cartTotalAmt = document.getElementById("cartTotalAmt");
+        const submitOrderBtn = document.getElementById("submitOrderBtn");
+        const custName = document.getElementById("custName");
+        const custMobile = document.getElementById("custMobile");
+
+        // Initialization
+        window.addEventListener("DOMContentLoaded", () => {
+            // Load credentials: 1. URL params (?u=...&t=...), 2. Hardcoded variables, 3. Local storage
+            const urlParams = new URLSearchParams(window.location.search);
+            const u = urlParams.get("u") || dbUrl || localStorage.getItem("anpmart_db_url");
+            const t = urlParams.get("t") || dbToken || localStorage.getItem("anpmart_db_token");
+
+            if (u && t) {
+                dbUrl = u;
+                dbToken = t;
+                localStorage.setItem("anpmart_db_url", u);
+                localStorage.setItem("anpmart_db_token", t);
+                configModal.classList.add("hidden");
+                loadCatalog();
+            } else {
+                configModal.classList.remove("hidden");
+                setTimeout(() => {
+                    configCard.classList.remove("scale-95", "opacity-0");
+                }, 100);
+            }
+        });
+
+        saveConfigBtn.addEventListener("click", () => {
+            const urlVal = document.getElementById("dbUrl").value.trim();
+            const tokenVal = document.getElementById("dbToken").value.trim();
+            if (!urlVal || !tokenVal) {
+                alert("Please fill in both fields");
+                return;
+            }
+            dbUrl = urlVal;
+            dbToken = tokenVal;
+            localStorage.setItem("anpmart_db_url", urlVal);
+            localStorage.setItem("anpmart_db_token", tokenVal);
+            configModal.classList.add("hidden");
+            loadCatalog();
+        });
+
+        async function runQuery(sql) {
+            const endpoint = `${dbUrl.replace("libsql://", "https://")}/v1/execute`;
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${dbToken}`
+                },
+                body: JSON.stringify({
+                    statements: [sql]
+                })
+            });
+            if (!response.ok) {
+                throw new Error("Failed query execution");
+            }
+            const data = await response.json();
+            const result = data[0]?.results;
+            if (!result) return [];
+            
+            const cols = result.columns;
+            return result.rows.map(row => {
+                const obj = {};
+                cols.forEach((col, idx) => {
+                    obj[col] = row[idx];
+                });
+                return obj;
+            });
+        }
+
+        async function loadCatalog() {
+            try {
+                // Fetch products from Turso
+                const rows = await runQuery("SELECT * FROM products ORDER BY name ASC");
+                products = rows.map(r => ({
+                    id: r.id || r.product_id || 0,
+                    name: r.name || "Unnamed Product",
+                    rate: parseFloat(r.rate || 0.0),
+                    category: r.category || "General",
+                    image_url: r.image_url || "",
+                    tier_qty: parseFloat(r.tier_qty || 0.0),
+                    tier_rate: parseFloat(r.tier_rate || 0.0),
+                    base_price: parseFloat(r.base_price || r.rate || 0.0),
+                    tier_pricing_json: r.tier_pricing_json || "",
+                    unit_main: r.unit_main || "Pcs",
+                    conv_factor: parseFloat(r.conv_factor || 1.0)
+                }));
+
+                renderCategories();
+                renderProducts();
+            } catch (e) {
+                console.error(e);
+                productGrid.innerHTML = `
+                    <div class="col-span-2 text-center py-10">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500 text-3xl mb-3"></i>
+                        <h4 class="font-bold text-slate-800 text-sm">Connection Failed</h4>
+                        <p class="text-slate-500 text-xs mt-1">Unable to load catalog. Check your Turso credentials.</p>
+                        <button onclick="localStorage.clear(); location.reload();" class="mt-4 bg-blue-600 text-white font-bold text-xs px-4 py-2 rounded-xl">Reset Credentials</button>
+                    </div>
+                `;
+            }
+        }
+
+        function renderCategories() {
+            const categories = ["All", ...new Set(products.map(p => p.category))];
+            categoryContainer.innerHTML = categories.map(cat => `
+                <button onclick="setCategory('${cat}')" class="flex-shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition duration-150 ${
+                    selectedCategory === cat 
+                    ? "bg-blue-600 text-white shadow-md shadow-blue-100" 
+                    : "bg-white border border-slate-200/60 text-slate-600 hover:bg-slate-50"
+                }">
+                    ${cat}
+                </button>
+            `).join("");
+        }
+
+        window.setCategory = (cat) => {
+            selectedCategory = cat;
+            renderCategories();
+            renderProducts();
+        };
+
+        searchBar.addEventListener("input", renderProducts);
+
+        function renderProducts() {
+            const query = searchBar.value.toLowerCase();
+            const filtered = products.filter(p => {
+                const matchesCat = selectedCategory === "All" || p.category === selectedCategory;
+                const matchesSearch = p.name.toLowerCase().includes(query);
+                return matchesCat && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                productGrid.innerHTML = `
+                    <div class="col-span-2 text-center py-16 text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-2xl mb-2"></i>
+                        <p class="text-xs">No matching products found.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            productGrid.innerHTML = filtered.map(p => {
+                const inCart = cart.find(item => item.id === p.id);
+                const hasTier = p.tier_qty > 0 && p.tier_rate > 0;
+                
+                return `
+                    <div class="bg-white border border-slate-200/60 rounded-2xl p-3 flex flex-col justify-between shadow-sm hover:shadow-md transition duration-200 relative">
+                        ${hasTier ? `
+                            <span class="absolute top-2 right-2 bg-emerald-500 text-white font-extrabold text-[8px] px-2 py-0.5 rounded-full z-10">
+                                Save on ${parseInt(p.tier_qty)}+
+                            </span>
+                        ` : ''}
+                        
+                        <!-- Image Container -->
+                        <div class="w-full aspect-[4/3] bg-slate-50 rounded-xl overflow-hidden flex items-center justify-center mb-3 border border-slate-100">
+                            ${p.image_url ? `
+                                <img src="${p.image_url}" class="w-full h-full object-cover">
+                            ` : `
+                                <i class="fa-solid fa-image text-slate-300 text-2xl"></i>
+                            `}
+                        </div>
+
+                        <div>
+                            <span class="text-[9px] text-slate-400 font-bold tracking-wider uppercase mb-1 block">${p.category}</span>
+                            <h4 class="font-bold text-slate-800 text-xs line-clamp-2 leading-tight min-h-[2rem]">${p.name}</h4>
+                            
+                            <!-- Pricing Row -->
+                            <div class="mt-2.5 flex flex-col">
+                                <span class="font-extrabold text-slate-800 text-sm">₹${p.rate.toFixed(2)}</span>
+                                ${hasTier ? `
+                                    <span class="text-emerald-500 font-bold text-[9px] mt-0.5">₹${p.tier_rate.toFixed(2)} for ${parseInt(p.tier_qty)}+</span>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Add to Cart CTA -->
+                        <div class="mt-4">
+                            ${inCart ? `
+                                <div class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl p-1">
+                                    <button onclick="changeQty(${p.id}, -1)" class="w-7 h-7 bg-white text-blue-600 rounded-lg flex items-center justify-center shadow-sm active:scale-95 transition"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                                    <span class="text-xs font-extrabold text-blue-700">${inCart.qty}</span>
+                                    <button onclick="changeQty(${p.id}, 1)" class="w-7 h-7 bg-white text-blue-600 rounded-lg flex items-center justify-center shadow-sm active:scale-95 transition"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                                </div>
+                            ` : `
+                                <button onclick="addToCart(${p.id})" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2.5 rounded-xl shadow-lg shadow-blue-100 transition active:scale-95 flex items-center justify-center space-x-1.5">
+                                    <i class="fa-solid fa-plus text-[10px]"></i> <span>Add to Cart</span>
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.addToCart = (id) => {
+            const p = products.find(prod => prod.id === id);
+            if (!p) return;
+            cart.push({
+                id: p.id,
+                name: p.name,
+                qty: 1,
+                unit: p.unit_main,
+                baseRate: p.rate,
+                tierQty: p.tier_qty,
+                tierRate: p.tier_rate
+            });
+            updateCartUI();
+        };
+
+        window.changeQty = (id, delta) => {
+            const item = cart.find(item => item.id === id);
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty <= 0) {
+                cart = cart.filter(c => c.id !== id);
+            }
+            updateCartUI();
+        };
+
+        function updateCartUI() {
+            // Count total qty
+            const count = cart.reduce((sum, item) => sum + item.qty, 0);
+            if (count > 0) {
+                cartCount.textContent = count;
+                cartCount.classList.remove("hidden");
+            } else {
+                cartCount.classList.add("hidden");
+            }
+
+            // Render products and sidebars
+            renderProducts();
+            renderCartModal();
+        }
+
+        cartBtn.addEventListener("click", () => {
+            cartModal.classList.remove("hidden");
+            setTimeout(() => {
+                document.getElementById("cartContent").classList.remove("translate-x-full");
+            }, 50);
+        });
+
+        function closeCart() {
+            document.getElementById("cartContent").classList.add("translate-x-full");
+            setTimeout(() => {
+                cartModal.classList.add("hidden");
+            }, 300);
+        }
+
+        closeCartBtn.addEventListener("click", closeCart);
+        document.getElementById("cartOverlay").addEventListener("click", closeCart);
+
+        function renderCartModal() {
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = `
+                    <div class="text-center py-20 text-slate-400">
+                        <i class="fa-solid fa-basket-shopping text-4xl mb-3"></i>
+                        <p class="text-xs font-semibold">Your basket is empty.</p>
+                    </div>
+                `;
+                cartTotalAmt.textContent = "₹0.00";
+                return;
+            }
+
+            let total = 0;
+            cartItemsContainer.innerHTML = cart.map(item => {
+                // Apply tier rate if quantity meets requirements
+                let finalRate = item.baseRate;
+                let activeTier = false;
+                if (item.tierQty > 0 && item.qty >= item.tierQty && item.tierRate > 0) {
+                    finalRate = item.tierRate;
+                    activeTier = true;
+                }
+                const subTotal = item.qty * finalRate;
+                total += subTotal;
+
+                return `
+                    <div class="bg-slate-50 border border-slate-200/50 rounded-2xl p-3 flex justify-between items-center shadow-sm">
+                        <div class="flex-1 pr-3">
+                            <h5 class="font-bold text-slate-800 text-xs leading-snug line-clamp-2">${item.name}</h5>
+                            <span class="text-[10px] text-slate-500 font-semibold mt-1 block">
+                                Rate: ₹${finalRate.toFixed(2)} ${activeTier ? '<span class="text-emerald-500 font-black">(Tier Rate Active)</span>' : ''}
+                            </span>
+                        </div>
+                        <div class="flex flex-col items-end space-y-2">
+                            <!-- Qty Controls -->
+                            <div class="flex items-center space-x-2 bg-white border border-slate-200 rounded-lg p-0.5 scale-90 origin-right">
+                                <button onclick="changeQty(${item.id}, -1)" class="w-6 h-6 text-slate-600 rounded flex items-center justify-center active:bg-slate-100"><i class="fa-solid fa-minus text-[8px]"></i></button>
+                                <span class="text-xs font-bold px-1.5">${item.qty}</span>
+                                <button onclick="changeQty(${item.id}, 1)" class="w-6 h-6 text-slate-600 rounded flex items-center justify-center active:bg-slate-100"><i class="fa-solid fa-plus text-[8px]"></i></button>
+                            </div>
+                            <span class="font-extrabold text-slate-800 text-xs">₹${subTotal.toFixed(2)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            cartTotalAmt.textContent = `₹${total.toFixed(2)}`;
+        }
+
+        submitOrderBtn.addEventListener("click", async () => {
+            const name = custName.value.trim();
+            const mobile = custMobile.value.trim();
+
+            if (!name || !mobile) {
+                alert("Please enter both your name and mobile number to submit the order.");
+                return;
+            }
+
+            if (cart.length === 0) {
+                alert("Your basket is empty.");
+                return;
+            }
+
+            submitOrderBtn.disabled = true;
+            submitOrderBtn.innerHTML = `<i class="fa-solid fa-spinner animate-spin mr-2"></i> Submitting...`;
+
+            try {
+                // Calculate final total including tier rates
+                let total = 0;
+                const cleanCartList = cart.map(item => {
+                    let finalRate = item.baseRate;
+                    if (item.tierQty > 0 && item.qty >= item.tierQty && item.tierRate > 0) {
+                        finalRate = item.tierRate;
+                    }
+                    total += item.qty * finalRate;
+                    return {
+                        name: item.name,
+                        qty: item.qty,
+                        rate: finalRate,
+                        unit: item.unit
+                    };
+                });
+
+                const itemsJsonStr = JSON.stringify(cleanCartList).replace(/'/g, "''");
+                const safeName = name.replace(/'/g, "''");
+                const safeMobile = mobile.replace(/'/g, "''");
+                const nowStr = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+
+                const sql = `
+                    INSERT INTO draft_orders (customer_name, customer_mobile, mobile, items_json, total_amount, status, created_at)
+                    VALUES ('${safeName}', '${safeMobile}', '${safeMobile}', '${itemsJsonStr}', ${total}, 'Pending', '${nowStr}')
+                `;
+
+                await runQuery(sql);
+
+                alert("Thank you! Your order has been submitted successfully to the merchant as a draft. They will confirm your delivery shortly.");
+                
+                // Clear state
+                cart = [];
+                custName.value = "";
+                custMobile.value = "";
+                updateCartUI();
+                closeCart();
+            } catch (e) {
+                console.error(e);
+                alert("Failed to submit order. Please check your internet connection.");
+            } finally {
+                submitOrderBtn.disabled = false;
+                submitOrderBtn.innerHTML = `<span>Submit Order as Draft</span> <i class="fa-solid fa-paper-plane"></i>`;
+            }
+        });
+    </script>
+</body>
+</html>
